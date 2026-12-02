@@ -14,30 +14,40 @@ function periodEnd(k){if(mode==='day')return k;if(mode==='week')return shift(k,6
 function aggregate(rows,from,to){const groups=new Map();for(let d=from;d<=to;d=shift(d,1)){const k=bucket(d);if(!groups.has(k))groups.set(k,{sum:0,count:0});const g=groups.get(k);if(rows.has(d)){g.sum+=rows.get(d);g.count++;}}return [...groups].map(([k,g])=>{const end=periodEnd(k);const expected=Math.round((date(end)-date(k))/86400000)+1;return {label:(mode==='month'?k.slice(0,7):fmt(k))+(g.count<expected?' *':''),value:g.count?g.sum:null,count:g.count,expected};});}
 function aggregateWeekly(rows,from,to){const groups=new Map();for(let d=from;d<=to;d=shift(d,1)){const k=shift(d,-((date(d).getUTCDay()+6)%7));if(!groups.has(k))groups.set(k,{sum:0,count:0});const g=groups.get(k);if(rows.has(d)){g.sum+=rows.get(d);g.count++;}}return [...groups].map(([k,g])=>({key:k,end:shift(k,6),value:g.count?g.sum:null,count:g.count,partial:g.count<7}));}
 function pearsonCorrelation(xs,ys){const n=xs.length;if(n<2||ys.length!==n)return null;const mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n;let covariance=0,vx=0,vy=0;for(let i=0;i<n;i++){const dx=xs[i]-mx,dy=ys[i]-my;covariance+=dx*dy;vx+=dx*dx;vy+=dy*dy;}const denominator=Math.sqrt(vx*vy);return denominator?covariance/denominator:null;}
-function correlationSummary(r,n){
-if(n<2)return 'Недостаточно данных (n = '+n+')';
-if(r===null)return 'Не рассчитывается: один из рядов не меняется (n = '+n+')';
-const strength=Math.abs(r)>=.9?'очень сильная':Math.abs(r)>=.7?'сильная':Math.abs(r)>=.5?'умеренная':Math.abs(r)>=.3?'слабая':'очень слабая';
-const direction=r>0?'положительная':r<0?'отрицательная':'нулевая';
-return 'r = '+r.toFixed(3)+' · '+strength+' '+direction+' связь · n = '+n;
+const correlationPeriods=[['day','День'],['week','Неделя'],['month','Месяц'],['quarter','Квартал'],['half','Полугодие'],['year','Год']];
+function correlationStats(mo,la,from,to,period){
+const groups=new Map();
+for(let d=from;d<=to;d=shift(d,1)){
+const key=period==='day'?d:modelBucket(d,period);
+if(!groups.has(key))groups.set(key,{key,mo:0,la:0,count:0});
+const g=groups.get(key),m=mo.get(d),l=la.get(d);
+if(Number.isFinite(m)&&l&&Number.isFinite(l.total)){g.mo+=m;g.la+=l.total;g.count++;}
+}
+const pairs=[...groups.values()].map(g=>({...g,end:period==='day'?g.key:modelEnd(g.key,period)})).filter(g=>g.count===Math.round((date(g.end)-date(g.key))/86400000)+1);
+const changes=[];
+for(let i=1;i<pairs.length;i++){
+const previous=pairs[i-1],current=pairs[i];
+if(shift(previous.end,1)===current.key)changes.push({mo:current.mo-previous.mo,la:current.la-previous.la});
+}
+return {level:pearsonCorrelation(pairs.map(g=>g.mo),pairs.map(g=>g.la)),n:pairs.length,change:pearsonCorrelation(changes.map(g=>g.mo),changes.map(g=>g.la)),dn:changes.length};
+}
+function correlationCell(r,n){
+return '<td>'+(r===null?'—':Math.max(-1,Math.min(1,r)).toLocaleString('ru-RU',{minimumFractionDigits:3,maximumFractionDigits:3}))+' <small>(n = '+n+')</small></td>';
 }
 function updateCorrelationPanel(){
 const panel=$('#correlation-result');
 if(!panel||panel.hidden)return;
-const pairs=comparisonWeeks.filter(w=>!w.partial&&Number.isFinite(w.mo)&&Number.isFinite(w.la));
-const levelR=pearsonCorrelation(pairs.map(w=>w.mo),pairs.map(w=>w.la));
-const changes=[];
-for(let i=1;i<pairs.length;i++){
-const previous=pairs[i-1],current=pairs[i];
-if(shift(previous.key,7)===current.key)changes.push({mo:current.mo-previous.mo,la:current.la-previous.la});
-}
-const changeR=pearsonCorrelation(changes.map(w=>w.mo),changes.map(w=>w.la));
-const period=pairs.length?fmt(pairs[0].key)+' — '+fmt(pairs[pairs.length-1].end):'нет полных недель';
-panel.innerHTML='<div class="correlation-grid"><div class="correlation-metric"><strong>Абсолютные недельные потери</strong><span>'+correlationSummary(levelR,pairs.length)+'</span></div><div class="correlation-metric"><strong>Изменения от недели к неделе</strong><span>'+correlationSummary(changeR,changes.length)+'</span></div></div><small>Период: '+period+'. Вторая корреляция рассчитана по разнице абсолютных потерь между соседними полными неделями; пропуски недель не соединяются. Коэффициент показывает сходство динамики, а не причинную связь.</small>';
+const from=$('#from').value,to=$('#to').value;
+if(!from||!to||from>to||from<min||to>max){panel.textContent='Выберите корректный диапазон дат.';return;}
+const rows=correlationPeriods.map(([period,label])=>{
+const stats=correlationStats(datasets[0],laRows,from,to,period);
+return '<tr><th scope="row">'+label+'</th>'+correlationCell(stats.level,stats.n)+correlationCell(stats.change,stats.dn)+'</tr>';
+}).join('');
+panel.innerHTML='<strong>Корреляция Пирсона по периодам</strong><small>Выбранный диапазон: '+fmt(from)+' — '+fmt(to)+'.</small><div class="correlation-table-wrap"><table class="correlation-table"><thead><tr><th scope="col">Агрегация</th><th scope="col">Абсолютные потери, r</th><th scope="col">Изменения между периодами, r</th></tr></thead><tbody>'+rows+'</tbody></table></div><small>n — количество пар наблюдений. Учитываются только полные календарные периоды с данными обоих источников; недели начинаются в понедельник. Изменения — разности абсолютных сумм соседних полных периодов, без соединения пропусков. «—» означает недостаток наблюдений или отсутствие вариации. При n = 2 коэффициент всегда равен ±1 для непостоянных рядов; малые выборки следует интерпретировать осторожно.</small>';
 }
 function sumDisplayed(values){const available=values.filter(Number.isFinite);return available.length?available.reduce((sum,value)=>sum+value,0):null;}
 function formatTotal(value){return value===null?'нет данных':value.toLocaleString('ru-RU');}
-function render(){const from=$('#from').value,to=$('#to').value;if(!from||!to||from>to||from<min||to>max){$('#status').textContent='Выберите корректный диапазон дат.';for(const id of ['#personnel-total','#comparison-total']){const el=$(id);if(el)el.textContent='Выберите корректный диапазон дат.';}return;}$('#status').textContent='Данные по '+fmt(max)+' включительно';datasets.forEach((rows,i)=>{const g=aggregate(rows,from,to);const chart=charts[i];chart.data.labels=g.map(x=>x.label);chart.data.datasets[0].data=g.map(x=>x.value);if(i===0)$('#personnel-total').textContent='Всего за выбранный период: '+formatTotal(sumDisplayed(g.map(x=>x.value)));chart.update('none');});if(laChart){if(laMetric==='total'){const kia=aggregate(new Map([...laRows].map(([day,v])=>[day,v.kia])),from,to);const mia=aggregate(new Map([...laRows].map(([day,v])=>[day,v.mia])),from,to);laChart.data.labels=kia.map(x=>x.label);const segmentBorder=mode==='month'?1:0;laChart.data.datasets=[{label:'KIA',data:kia.map(x=>x.value),backgroundColor:'#1d4ed8',borderColor:'#ffffff',borderWidth:segmentBorder,borderSkipped:false,borderRadius:1,minBarLength:1,stack:'losses'},{label:'MIA',data:mia.map(x=>x.value),backgroundColor:'#f97316',borderColor:'#ffffff',borderWidth:segmentBorder,borderSkipped:false,borderRadius:1,minBarLength:1,stack:'losses'}];laChart.options.scales.x.stacked=true;laChart.options.scales.y.stacked=true;laChart.options.plugins.legend.display=true;}else{const selected=new Map([...laRows].map(([day,values])=>[day,values[laMetric]]));const g=aggregate(selected,from,to);laChart.data.labels=g.map(x=>x.label);laChart.data.datasets=[{label:laMetricInfo[laMetric][0],data:g.map(x=>x.value),backgroundColor:laMetricInfo[laMetric][1],borderColor:'#ffffff',borderWidth:1,borderRadius:1}];laChart.options.scales.x.stacked=false;laChart.options.scales.y.stacked=false;laChart.options.plugins.legend.display=false;}laChart.update('none');}if(comparisonChart){
+function render(){const from=$('#from').value,to=$('#to').value;if(!from||!to||from>to||from<min||to>max){$('#status').textContent='Выберите корректный диапазон дат.';for(const id of ['#personnel-total','#comparison-total']){const el=$(id);if(el)el.textContent='Выберите корректный диапазон дат.';}updateCorrelationPanel();return;}$('#status').textContent='Данные по '+fmt(max)+' включительно';datasets.forEach((rows,i)=>{const g=aggregate(rows,from,to);const chart=charts[i];chart.data.labels=g.map(x=>x.label);chart.data.datasets[0].data=g.map(x=>x.value);if(i===0)$('#personnel-total').textContent='Всего за выбранный период: '+formatTotal(sumDisplayed(g.map(x=>x.value)));chart.update('none');});if(laChart){if(laMetric==='total'){const kia=aggregate(new Map([...laRows].map(([day,v])=>[day,v.kia])),from,to);const mia=aggregate(new Map([...laRows].map(([day,v])=>[day,v.mia])),from,to);laChart.data.labels=kia.map(x=>x.label);const segmentBorder=mode==='month'?1:0;laChart.data.datasets=[{label:'KIA',data:kia.map(x=>x.value),backgroundColor:'#1d4ed8',borderColor:'#ffffff',borderWidth:segmentBorder,borderSkipped:false,borderRadius:1,minBarLength:1,stack:'losses'},{label:'MIA',data:mia.map(x=>x.value),backgroundColor:'#f97316',borderColor:'#ffffff',borderWidth:segmentBorder,borderSkipped:false,borderRadius:1,minBarLength:1,stack:'losses'}];laChart.options.scales.x.stacked=true;laChart.options.scales.y.stacked=true;laChart.options.plugins.legend.display=true;}else{const selected=new Map([...laRows].map(([day,values])=>[day,values[laMetric]]));const g=aggregate(selected,from,to);laChart.data.labels=g.map(x=>x.label);laChart.data.datasets=[{label:laMetricInfo[laMetric][0],data:g.map(x=>x.value),backgroundColor:laMetricInfo[laMetric][1],borderColor:'#ffffff',borderWidth:1,borderRadius:1}];laChart.options.scales.x.stacked=false;laChart.options.scales.y.stacked=false;laChart.options.plugins.legend.display=false;}laChart.update('none');}if(comparisonChart){
 const mo=aggregateWeekly(datasets[0],from,to);
 const la=aggregateWeekly(new Map([...laRows].map(([day,v])=>[day,v.total])),from,to);
 const moByWeek=new Map(mo.map(x=>[x.key,x]));
