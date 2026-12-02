@@ -23,3 +23,12 @@
 .correlation-result[hidden]{display:none}
 .correlation-result strong{font-size:16px}
 .correlation-result small{color:#596779;line-height:1.45}
+
+/* Weekly comparison controls and two correlation metrics */
+.comparison-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.correlation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%}
+.correlation-metric{display:flex;flex-direction:column;gap:4px;min-width:0}
+.correlation-metric strong{font-size:14px}
+.correlation-metric span{font-variant-numeric:tabular-nums}
+.correlation-result>small{display:block;margin-top:4px}
+@media(max-width:600px){.comparison-controls button{flex:1 1 100%}.correlation-grid{grid-template-columns:1fr}}
