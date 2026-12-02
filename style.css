@@ -32,3 +32,5 @@
 .correlation-metric span{font-variant-numeric:tabular-nums}
 .correlation-result>small{display:block;margin-top:4px}
 @media(max-width:600px){.comparison-controls button{flex:1 1 100%}.correlation-grid{grid-template-columns:1fr}}
+
+.chart-total{margin:12px 0 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#334155;overflow-wrap:anywhere}
