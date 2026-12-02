@@ -154,21 +154,40 @@ function parseModelCSV(csv){
   }
   return result;
 }
+const modelMonths={month:1,quarter:3,half:6,year:12};
+function modelBucket(d,period){
+  if(period==='week')return shift(d,-((date(d).getUTCDay()+6)%7));
+  const step=modelMonths[period],dt=date(d);
+  return iso(new Date(Date.UTC(dt.getUTCFullYear(),Math.floor(dt.getUTCMonth()/step)*step,1)));
+}
+function modelEnd(key,period){
+  if(period==='week')return shift(key,6);
+  const dt=date(key);
+  return shift(iso(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+modelMonths[period],1))),-1);
+}
+function modelLabel(key,period){
+  const y=key.slice(0,4),m=Number(key.slice(5,7));
+  if(period==='year')return y;
+  if(period==='half')return y+' · '+(m===1?'I':'II')+' пол.';
+  if(period==='quarter')return y+' · '+['I','II','III','IV'][Math.floor((m-1)/3)]+' кв.';
+  if(period==='month')return key.slice(0,7);
+  return fmt(key);
+}
 function modelBuckets(la,table,from,to,period,target){
   const total=[...la.values()].reduce((s,v)=>s+v.total,0),factor=total>0?target/total:null,groups=new Map();
   for(let d=from;d<=to;d=shift(d,1)){
-    const key=period==='month'?d.slice(0,7)+'-01':shift(d,-((date(d).getUTCDay()+6)%7));
+    const key=modelBucket(d,period);
     if(!groups.has(key))groups.set(key,{key,la:0,real:0,rnd:0,laCount:0,tableCount:0,overlap:0});
     const g=groups.get(key),l=la.get(d),t=table.get(d);
-    if(l&&factor!==null){g.la+=l.total*factor;g.laCount++;}
+    if(l){g.la+=l.total;g.laCount++;}
     if(t){g.real+=t.real;g.rnd+=t.rnd;g.tableCount++;}
-    if(l&&t&&factor!==null)g.overlap++;
+    if(l&&t)g.overlap++;
   }
   return {total,factor,groups:[...groups.values()].map(g=>{
     const comparable=g.overlap>0&&g.overlap===g.laCount&&g.overlap===g.tableCount;
-    const end=period==='week'?shift(g.key,6):shift(iso(new Date(Date.UTC(date(g.key).getUTCFullYear(),date(g.key).getUTCMonth()+1,1))),-1);
+    const end=modelEnd(g.key,period);
     const expected=Math.round((date(end)-date(g.key))/86400000)+1;
-    return {...g,la:g.laCount?g.la:null,real:g.tableCount?g.real:null,rnd:g.tableCount?g.rnd:null,comparable,partial:g.laCount<expected||g.tableCount<expected};
+    return {...g,la:g.laCount?g.la:null,estimated:g.laCount&&factor!==null?g.la*factor:null,real:g.tableCount?g.real:null,rnd:g.tableCount?g.rnd:null,comparable,partial:g.laCount<expected||g.tableCount<expected};
   })};
 }
 function modelNumber(v,digits=0){return Number.isFinite(v)?v.toLocaleString('ru-RU',{maximumFractionDigits:digits}):'нет данных';}
@@ -180,27 +199,29 @@ function renderModelChart(from,to){
   if(input.value.trim()===''||!Number.isSafeInteger(target)||target<0){$('#model-summary').textContent='Введите целое неотрицательное число.';return;}
   const result=modelBuckets(laRows,modelDays,from,to,modelPeriod,target);
   modelGroups=result.groups;
-  modelChart.data.labels=modelGroups.map(g=>(modelPeriod==='month'?g.key.slice(0,7):fmt(g.key))+(g.partial?' *':''));
-  for(const [i,key] of ['la','real','rnd'].entries())modelChart.data.datasets[i].data=modelGroups.map(g=>g[key]);
+  modelChart.data.labels=modelGroups.map(g=>modelLabel(g.key,modelPeriod)+(g.partial?' *':''));
+  for(const [i,key] of ['la','real','rnd','estimated'].entries())modelChart.data.datasets[i].data=modelGroups.map(g=>g[key]);
+  modelChart.data.datasets.forEach(ds=>ds.pointRadius=['quarter','half','year'].includes(modelPeriod)?3:0);
   modelChart.update('none');
-  $('#model-summary').textContent='Оценка LA за всю выгрузку: '+modelNumber(target)+'; исходный KIA + MIA: '+modelNumber(result.total)+'; множитель: '+modelNumber(result.factor,4)+'. За выбранный диапазон: LA — '+modelNumber(sumDisplayed(modelGroups.map(g=>g.la)))+'; real — '+modelNumber(sumDisplayed(modelGroups.map(g=>g.real)))+'; rnd — '+modelNumber(sumDisplayed(modelGroups.map(g=>g.rnd)))+'.'+(modelError?' Ошибка таблицы: '+modelError:'');
+  $('#model-summary').textContent='Заданное значение потерь ВСУ за всю выгрузку: '+modelNumber(target)+'; исходный KIA + MIA: '+modelNumber(result.total)+'; множитель: '+modelNumber(result.factor,4)+'. За выбранный диапазон: ВСУ Lost Armour — '+modelNumber(sumDisplayed(modelGroups.map(g=>g.la)))+'; ВС РФ некрологи — '+modelNumber(sumDisplayed(modelGroups.map(g=>g.real)))+'; ВС РФ Росстат — '+modelNumber(sumDisplayed(modelGroups.map(g=>g.rnd)))+'; ВСУ расчёт — '+modelNumber(sumDisplayed(modelGroups.map(g=>g.estimated)))+'.'+(modelError?' Ошибка таблицы: '+modelError:'');
 }
 function createModelChart(){
   const article=document.createElement('article');article.id='loss-model';
-  article.innerHTML='<header><div><h2>Сравнение потерь ВС РФ и ВСУ</h2><p class="section-subtitle">Модель LostArmour и данные таблицы Росстата</p></div><a download href="data/rosstat_inheritance_weekly.csv">Скачать таблицу CSV</a></header><div class="comparison-controls"><div class="tabs" aria-label="Период модели"><button type="button" data-model-period="week" aria-pressed="true">Неделя</button><button type="button" data-model-period="month" aria-pressed="false">Месяц</button></div><label>Общая оценка потерь LA: <input id="model-target" type="number" min="0" step="1" value="300000" style="width:140px;max-width:100%" aria-label="Общая оценка потерь LostArmour"></label><button type="button" id="model-reset">300 000</button></div><div class="plot"><canvas aria-label="Сравнение масштабированных потерь LostArmour и двух рядов ВС РФ" role="img"></canvas></div><p id="model-summary" class="chart-total" aria-live="polite"></p><p class="note">LA — условная оценка: доля KIA + MIA каждого периода во всей выгрузке умножена на заданную общую величину. При выборе диапазона множитель не меняется. real и rnd — столбцы предоставленной таблицы. Таблица заканчивается неделей 24–30.08.2026; далее нет данных, а не ноль. Для календарных месяцев недельные значения распределяются равномерно между днями недели (в первой неделе — 24–27.02.2022); это расчётное распределение, а не суточные наблюдения. * — неполный период или покрытие. Коэффициенты ВС РФ / LA выводятся только при одинаковом покрытии дат. После 03.11.2026 MIA в LA неполны.</p>';
+  article.innerHTML='<header><div><h2>Сравнение потерь ВС РФ и ВСУ</h2><p class="section-subtitle">Модель LostArmour и данные таблицы Росстата</p></div><a download href="data/rosstat_inheritance_weekly.csv">Скачать таблицу CSV</a></header><div class="comparison-controls"><div class="tabs" aria-label="Период модели"><button type="button" data-model-period="week" aria-pressed="true">Неделя</button><button type="button" data-model-period="month" aria-pressed="false">Месяц</button><button type="button" data-model-period="quarter" aria-pressed="false">Квартал</button><button type="button" data-model-period="half" aria-pressed="false">Полугодие</button><button type="button" data-model-period="year" aria-pressed="false">Год</button></div><label>Заданное значение потерь ВСУ: <input id="model-target" type="number" min="0" step="1" value="300000" style="width:140px;max-width:100%" aria-label="Заданное значение потерь ВСУ"></label><button type="button" id="model-reset">300 000</button></div><div class="plot"><canvas aria-label="Сравнение исходных и расчётных потерь ВСУ и двух рядов ВС РФ" role="img"></canvas></div><p id="model-summary" class="chart-total" aria-live="polite"></p><p class="note">ВСУ Lost Armour — исходная сумма KIA + MIA. Пунктирная линия «ВСУ расчёт» — условная оценка: доля KIA + MIA каждого периода во всей выгрузке умножена на заданное значение. При выборе диапазона множитель не меняется. ВС РФ некрологи и ВС РФ Росстат — столбцы real и rnd предоставленной таблицы. Таблица заканчивается неделей 24–30.08.2026; далее нет данных, а не ноль. Для календарных месяцев, кварталов, полугодий и лет недельные значения распределяются равномерно между днями недели (в первой неделе — 24–27.02.2022); это расчётное распределение, а не суточные наблюдения. * — неполный период или покрытие. Коэффициенты ВС РФ / ВСУ (исходные и расчётные) выводятся только при одинаковом покрытии дат. После 03.11.2026 MIA в LA неполны.</p>';
   $('#charts').append(article);
   const rerender=()=>{if(modelContext)renderModelChart(modelContext.from,modelContext.to);};
   article.querySelectorAll('[data-model-period]').forEach(b=>b.onclick=()=>{modelPeriod=b.dataset.modelPeriod;article.querySelectorAll('[data-model-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));rerender();});
   article.querySelector('#model-target').addEventListener('input',rerender);
   article.querySelector('#model-reset').onclick=()=>{article.querySelector('#model-target').value='300000';rerender();};
   modelChart=new Chart(article.querySelector('canvas'),{type:'line',data:{labels:[],datasets:[
-    {label:'ВСУ — LostArmour (KIA + MIA, оценка)',data:[],borderColor:'#d97706',backgroundColor:'#d97706',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false},
-    {label:'ВС РФ — real',data:[],borderColor:'#2563eb',backgroundColor:'#2563eb',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false},
-    {label:'ВС РФ — rnd',data:[],borderColor:'#0f766e',backgroundColor:'#0f766e',borderWidth:2.5,borderDash:[6,3],pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false}
+    {label:'ВСУ Lost Armour',data:[],borderColor:'#d97706',backgroundColor:'#d97706',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false},
+    {label:'ВС РФ некрологи',data:[],borderColor:'#2563eb',backgroundColor:'#2563eb',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false},
+    {label:'ВС РФ Росстат',data:[],borderColor:'#0f766e',backgroundColor:'#0f766e',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false},
+    {label:'ВСУ расчёт',data:[],borderColor:'#9333ea',backgroundColor:'#9333ea',borderWidth:2.5,borderDash:[7,4],pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false}
   ]},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'top'},tooltip:{mode:'index',intersect:false,callbacks:{
-    title:items=>{const g=modelGroups[items[0]?.dataIndex];return g?(modelPeriod==='month'?g.key.slice(0,7):'Неделя '+fmt(g.key)+' — '+fmt(shift(g.key,6)))+(g.partial?' (неполный период)':''):'';},
+    title:items=>{const g=modelGroups[items[0]?.dataIndex];return g?(modelLabel(g.key,modelPeriod)+' ('+fmt(g.key)+' — '+fmt(modelEnd(g.key,modelPeriod))+')')+(g.partial?' (неполный период)':''):'';},
     label:c=>c.dataset.label+': '+modelNumber(c.raw,1),
-    afterBody:items=>{const g=modelGroups[items[0]?.dataIndex];if(!g)return [];return ['real / LA: '+(g.comparable?modelRatio(g.real,g.la):'нет сопоставимых данных'),'rnd / LA: '+(g.comparable?modelRatio(g.rnd,g.la):'нет сопоставимых данных'),'rnd / real: '+modelRatio(g.rnd,g.real)];}
+    afterBody:items=>{const g=modelGroups[items[0]?.dataIndex];if(!g)return [];return ['Некрологи / ВСУ LA: '+(g.comparable?modelRatio(g.real,g.la):'нет сопоставимых данных'),'Росстат / ВСУ LA: '+(g.comparable?modelRatio(g.rnd,g.la):'нет сопоставимых данных'),'Некрологи / ВСУ расчёт: '+(g.comparable?modelRatio(g.real,g.estimated):'нет сопоставимых данных'),'Росстат / ВСУ расчёт: '+(g.comparable?modelRatio(g.rnd,g.estimated):'нет сопоставимых данных'),'Росстат / некрологи: '+modelRatio(g.rnd,g.real)];}
   }}},scales:{x:{ticks:{maxTicksLimit:14,maxRotation:0}},y:{beginAtZero:true,title:{display:true,text:'Человек за период'},ticks:{precision:0}}}}});
 }
 
