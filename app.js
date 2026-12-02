@@ -207,7 +207,7 @@ function renderModelChart(from,to){
 }
 function createModelChart(){
   const article=document.createElement('article');article.id='loss-model';
-  article.innerHTML='<header><div><h2>Сравнение потерь ВС РФ и ВСУ</h2><p class="section-subtitle">Модель LostArmour и данные таблицы Росстата</p></div><a download href="data/rosstat_inheritance_weekly.csv">Скачать таблицу CSV</a></header><div class="comparison-controls"><div class="tabs" aria-label="Период модели"><button type="button" data-model-period="week" aria-pressed="true">Неделя</button><button type="button" data-model-period="month" aria-pressed="false">Месяц</button><button type="button" data-model-period="quarter" aria-pressed="false">Квартал</button><button type="button" data-model-period="half" aria-pressed="false">Полугодие</button><button type="button" data-model-period="year" aria-pressed="false">Год</button></div><label>Заданное значение потерь ВСУ: <input id="model-target" type="number" min="0" step="1" value="300000" style="width:140px;max-width:100%" aria-label="Заданное значение потерь ВСУ"></label><button type="button" id="model-reset">300 000</button></div><div class="plot"><canvas aria-label="Сравнение исходных и расчётных потерь ВСУ и двух рядов ВС РФ" role="img"></canvas></div><p id="model-summary" class="chart-total" aria-live="polite"></p><p class="note">ВСУ Lost Armour — исходная сумма KIA + MIA. Пунктирная линия «ВСУ расчёт» — условная оценка: доля KIA + MIA каждого периода во всей выгрузке умножена на заданное значение. При выборе диапазона множитель не меняется. ВС РФ некрологи и ВС РФ Росстат — столбцы real и rnd предоставленной таблицы. Таблица заканчивается неделей 24–30.08.2026; далее нет данных, а не ноль. Для календарных месяцев, кварталов, полугодий и лет недельные значения распределяются равномерно между днями недели (в первой неделе — 24–27.02.2022); это расчётное распределение, а не суточные наблюдения. * — неполный период или покрытие. Коэффициенты ВС РФ / ВСУ (исходные и расчётные) выводятся только при одинаковом покрытии дат. После 03.11.2026 MIA в LA неполны.</p>';
+  article.innerHTML='<header><div><h2>Сравнение потерь ВС РФ и ВСУ</h2><p class="section-subtitle">Модель LostArmour и данные таблицы Росстата</p></div><a download href="data/rosstat_inheritance_weekly.csv">Скачать таблицу CSV</a></header><div class="comparison-controls"><div class="tabs" aria-label="Период модели"><button type="button" data-model-period="week" aria-pressed="true">Неделя</button><button type="button" data-model-period="month" aria-pressed="false">Месяц</button><button type="button" data-model-period="quarter" aria-pressed="false">Квартал</button><button type="button" data-model-period="half" aria-pressed="false">Полугодие</button><button type="button" data-model-period="year" aria-pressed="false">Год</button></div><label>Заданное значение потерь ВСУ: <input id="model-target" type="number" min="0" step="1" value="300000" style="width:140px;max-width:100%" aria-label="Заданное значение потерь ВСУ"></label><button type="button" id="model-reset">300 000</button></div><div id="model-line-controls" class="comparison-controls" role="group" aria-label="Видимые линии графика"></div><div class="plot"><canvas aria-label="Сравнение исходных и расчётных потерь ВСУ и двух рядов ВС РФ" role="img"></canvas></div><p id="model-summary" class="chart-total" aria-live="polite"></p><p class="note">ВСУ Lost Armour — исходная сумма KIA + MIA. Пунктирная линия «ВСУ расчёт» — условная оценка: доля KIA + MIA каждого периода во всей выгрузке умножена на заданное значение. При выборе диапазона множитель не меняется. ВС РФ некрологи и ВС РФ Росстат — столбцы real и rnd предоставленной таблицы. Таблица заканчивается неделей 24–30.08.2026; далее нет данных, а не ноль. Для календарных месяцев, кварталов, полугодий и лет недельные значения распределяются равномерно между днями недели (в первой неделе — 24–27.02.2022); это расчётное распределение, а не суточные наблюдения. * — неполный период или покрытие. Коэффициенты ВС РФ / ВСУ (исходные и расчётные) выводятся только при одинаковом покрытии дат. После 03.11.2026 MIA в LA неполны.</p>';
   $('#charts').append(article);
   const rerender=()=>{if(modelContext)renderModelChart(modelContext.from,modelContext.to);};
   article.querySelectorAll('[data-model-period]').forEach(b=>b.onclick=()=>{modelPeriod=b.dataset.modelPeriod;article.querySelectorAll('[data-model-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));rerender();});
@@ -218,11 +218,29 @@ function createModelChart(){
     {label:'ВС РФ некрологи',data:[],borderColor:'#2563eb',backgroundColor:'#2563eb',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false},
     {label:'ВС РФ Росстат',data:[],borderColor:'#0f766e',backgroundColor:'#0f766e',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false},
     {label:'ВСУ расчёт',data:[],borderColor:'#9333ea',backgroundColor:'#9333ea',borderWidth:2.5,borderDash:[7,4],pointRadius:0,pointHoverRadius:5,tension:0,spanGaps:false}
-  ]},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,position:'top'},tooltip:{mode:'index',intersect:false,callbacks:{
+  ]},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{
     title:items=>{const g=modelGroups[items[0]?.dataIndex];return g?(modelLabel(g.key,modelPeriod)+' ('+fmt(g.key)+' — '+fmt(modelEnd(g.key,modelPeriod))+')')+(g.partial?' (неполный период)':''):'';},
     label:c=>c.dataset.label+': '+modelNumber(c.raw,1),
-    afterBody:items=>{const g=modelGroups[items[0]?.dataIndex];if(!g)return [];return ['Некрологи / ВСУ LA: '+(g.comparable?modelRatio(g.real,g.la):'нет сопоставимых данных'),'Росстат / ВСУ LA: '+(g.comparable?modelRatio(g.rnd,g.la):'нет сопоставимых данных'),'Некрологи / ВСУ расчёт: '+(g.comparable?modelRatio(g.real,g.estimated):'нет сопоставимых данных'),'Росстат / ВСУ расчёт: '+(g.comparable?modelRatio(g.rnd,g.estimated):'нет сопоставимых данных'),'Росстат / некрологи: '+modelRatio(g.rnd,g.real)];}
+    afterBody:items=>{const g=modelGroups[items[0]?.dataIndex];if(!g)return [];const ratios=[];
+    for(const [i,j,label,n,d,comparable] of [[1,0,'Некрологи / ВСУ LA',g.real,g.la,g.comparable],[2,0,'Росстат / ВСУ LA',g.rnd,g.la,g.comparable],[1,3,'Некрологи / ВСУ расчёт',g.real,g.estimated,g.comparable],[2,3,'Росстат / ВСУ расчёт',g.rnd,g.estimated,g.comparable],[2,1,'Росстат / некрологи',g.rnd,g.real,true]]){
+      if(modelChart.isDatasetVisible(i)&&modelChart.isDatasetVisible(j))ratios.push(label+': '+(comparable?modelRatio(n,d):'нет сопоставимых данных'));
+    }
+    return ratios;}
   }}},scales:{x:{ticks:{maxTicksLimit:14,maxRotation:0}},y:{beginAtZero:true,title:{display:true,text:'Человек за период'},ticks:{precision:0}}}}});
+  const lineControls=article.querySelector('#model-line-controls');
+  modelChart.data.datasets.forEach((ds,i)=>{
+    const label=document.createElement('label');
+    label.style.cssText='display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:6px 10px;border:1px solid #d4dbe4;border-radius:7px;user-select:none;font-size:14px';
+    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=true;checkbox.style.cssText='margin:0;accent-color:'+ds.borderColor;
+    const swatch=document.createElement('span');swatch.style.cssText='display:inline-block;width:24px;flex-shrink:0';swatch.style.borderTop='3px '+(ds.borderDash?'dashed':'solid')+' '+ds.borderColor;swatch.setAttribute('aria-hidden','true');
+    label.append(checkbox,swatch,document.createTextNode(ds.label));
+    checkbox.addEventListener('change',()=>{
+      modelChart.setDatasetVisibility(i,checkbox.checked);
+      label.style.opacity=checkbox.checked?'1':'0.6';
+      modelChart.update('none');
+    });
+    lineControls.append(label);
+  });
 }
 
 init();
