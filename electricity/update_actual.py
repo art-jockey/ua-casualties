@@ -32,9 +32,9 @@ def day_records(x, day):
             yield from day_records(v, day)
 
 def estimate(record, minutes):
-    # Documented avg_off_share excludes unknown time. Require coverage
-    # and do not interpret unknown or possible outages as electricity.
-    # Extrapolate from the known portion only if at least 95% is covered.
+    # The regional avg_off_share is distinct from the categorical state.
+    # An entire day can be partial/uncertain while the source still reports
+    # an estimated average share of queues off. Preserve that uncertainty.
     stats = record.get("availability", record)
     if not isinstance(stats, dict):
         return None
@@ -45,10 +45,11 @@ def estimate(record, minutes):
         return None
     if not 0 <= off <= 1 or not 0 <= unknown <= minutes or not 0 <= maybe <= minutes:
         return None
-    if unknown + maybe > minutes * .05 or maybe > 0:
+    if unknown > minutes * .05 or unknown + maybe > minutes + 0.01:
         return None
     return {"hours": round((1 - off) * minutes / 60, 3),
-            "coverage": round(1 - unknown / minutes, 4)}
+            "coverage": round(1 - unknown / minutes, 4),
+            "uncertain_share": round(maybe / minutes, 4)}
 
 def main():
     tz = ZoneInfo("Europe/Kyiv")
@@ -67,12 +68,13 @@ def main():
         try:
             payload = get("/history/daily/" + iso + "?days=3")
             records = list(day_records(payload, day))
-            if iso == "UA-30":
-                print("Kyiv response sample (public aggregates):", json.dumps(payload, ensure_ascii=False)[:5000])
+            if payload.get("iso") != iso or payload.get("demo") is True:
+                continue
             if len(records) == 1:
                 result = estimate(records[0], minutes)
                 if result is not None:
                     rows[iso] = result
+                    print(iso, result)
         except Exception as exc:
             print(iso, type(exc).__name__, str(exc))
     print(f"Validated {len(rows)} regions for {day}")
