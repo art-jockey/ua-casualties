@@ -1,6 +1,10 @@
 name: Refresh electricity map
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/electricity-map.yml'
+      - 'electricity/update.py'
   schedule:
     - cron: '7,37 * * * *'
 permissions:
