@@ -1,46 +1,46 @@
 {
-  "date": "2026-12-19",
+  "date": "2026-12-20",
   "day_hours": 24.0,
   "rows": {
     "UA-05": {
       "coverage": 1.0,
-      "hours": 22.08,
-      "uncertain_share": 0.2194
+      "hours": 23.952,
+      "uncertain_share": 0.0139
     },
     "UA-12": {
       "coverage": 1.0,
-      "hours": 9.024,
+      "hours": 10.128,
       "uncertain_share": 1.0
     },
     "UA-18": {
       "coverage": 1.0,
-      "hours": 21.984,
-      "uncertain_share": 0.4653
+      "hours": 22.992,
+      "uncertain_share": 0.491
     },
     "UA-21": {
       "coverage": 1.0,
-      "hours": 20.016,
-      "uncertain_share": 0.5
+      "hours": 23.016,
+      "uncertain_share": 0.25
     },
     "UA-23": {
       "coverage": 1.0,
-      "hours": 20.04,
-      "uncertain_share": 0.5417
+      "hours": 22.992,
+      "uncertain_share": 0.2139
     },
     "UA-26": {
       "coverage": 1.0,
-      "hours": 23.688,
-      "uncertain_share": 0.0403
+      "hours": 24.0,
+      "uncertain_share": 0.0
     },
     "UA-30": {
       "coverage": 1.0,
-      "hours": 11.088,
+      "hours": 14.256,
       "uncertain_share": 1.0
     },
     "UA-32": {
       "coverage": 1.0,
-      "hours": 17.904,
-      "uncertain_share": 0.95
+      "hours": 18.096,
+      "uncertain_share": 0.759
     },
     "UA-46": {
       "coverage": 1.0,
@@ -49,45 +49,45 @@
     },
     "UA-51": {
       "coverage": 1.0,
-      "hours": 23.664,
-      "uncertain_share": 0.0639
+      "hours": 22.92,
+      "uncertain_share": 0.2292
     },
     "UA-53": {
       "coverage": 1.0,
-      "hours": 21.936,
-      "uncertain_share": 0.4792
+      "hours": 23.592,
+      "uncertain_share": 0.1667
     },
     "UA-56": {
       "coverage": 1.0,
-      "hours": 20.016,
-      "uncertain_share": 0.5
+      "hours": 23.016,
+      "uncertain_share": 0.25
     },
     "UA-61": {
       "coverage": 1.0,
       "hours": 24.0,
-      "uncertain_share": 0.1576
+      "uncertain_share": 0.0465
     },
     "UA-63": {
       "coverage": 1.0,
-      "hours": 11.856,
-      "uncertain_share": 1.0
+      "hours": 14.976,
+      "uncertain_share": 0.9792
     },
     "UA-68": {
       "coverage": 1.0,
-      "hours": 14.784,
-      "uncertain_share": 1.0
+      "hours": 19.344,
+      "uncertain_share": 0.75
     },
     "UA-71": {
       "coverage": 1.0,
-      "hours": 13.608,
+      "hours": 18.84,
       "uncertain_share": 1.0
     },
     "UA-74": {
       "coverage": 1.0,
-      "hours": 13.608,
+      "hours": 18.84,
       "uncertain_share": 1.0
     }
   },
   "source": "SvitloPulse",
-  "updated": "2026-12-20T20:01+02:00"
+  "updated": "2026-12-21T08:19+02:00"
 }
