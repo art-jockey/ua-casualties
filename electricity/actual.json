@@ -1,15 +1,15 @@
 {
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "day_hours": 24.0,
   "rows": {
     "UA-05": {
       "coverage": 1.0,
       "hours": 24.0,
-      "uncertain_share": 0.0111
+      "uncertain_share": 0.0049
     },
     "UA-12": {
       "coverage": 1.0,
-      "hours": 15.0,
+      "hours": 22.752,
       "uncertain_share": 1.0
     },
     "UA-18": {
@@ -19,50 +19,60 @@
     },
     "UA-23": {
       "coverage": 1.0,
-      "hours": 23.568,
-      "uncertain_share": 0.0993
+      "hours": 23.76,
+      "uncertain_share": 0.4403
     },
     "UA-26": {
-      "coverage": 0.9938,
+      "coverage": 0.9924,
       "hours": 24.0,
       "uncertain_share": 0.0
     },
     "UA-30": {
       "coverage": 1.0,
-      "hours": 8.304,
+      "hours": 10.56,
       "uncertain_share": 1.0
     },
     "UA-32": {
       "coverage": 1.0,
-      "hours": 12.96,
+      "hours": 14.736,
       "uncertain_share": 1.0
     },
     "UA-51": {
       "coverage": 1.0,
       "hours": 24.0,
-      "uncertain_share": 0.0
+      "uncertain_share": 0.3292
     },
     "UA-53": {
       "coverage": 1.0,
-      "hours": 22.968,
-      "uncertain_share": 0.3542
+      "hours": 23.616,
+      "uncertain_share": 0.1458
+    },
+    "UA-61": {
+      "coverage": 1.0,
+      "hours": 24.0,
+      "uncertain_share": 0.0
     },
     "UA-63": {
       "coverage": 1.0,
-      "hours": 18.024,
-      "uncertain_share": 1.0
+      "hours": 21.72,
+      "uncertain_share": 0.6458
     },
     "UA-68": {
       "coverage": 1.0,
-      "hours": 24.0,
-      "uncertain_share": 1.0
+      "hours": 23.016,
+      "uncertain_share": 0.2917
     },
     "UA-71": {
       "coverage": 1.0,
-      "hours": 21.0,
-      "uncertain_share": 0.4167
+      "hours": 22.344,
+      "uncertain_share": 0.2083
+    },
+    "UA-74": {
+      "coverage": 1.0,
+      "hours": 23.256,
+      "uncertain_share": 0.2083
     }
   },
   "source": "SvitloPulse",
-  "updated": "2026-12-26T19:52+02:00"
+  "updated": "2026-12-27T08:00+02:00"
 }
