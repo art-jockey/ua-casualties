@@ -1,15 +1,15 @@
 {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "day_hours": 24.0,
   "rows": {
     "UA-05": {
       "coverage": 1.0,
       "hours": 24.0,
-      "uncertain_share": 0.0049
+      "uncertain_share": 0.0042
     },
     "UA-12": {
       "coverage": 1.0,
-      "hours": 22.752,
+      "hours": 21.432,
       "uncertain_share": 1.0
     },
     "UA-18": {
@@ -20,59 +20,59 @@
     "UA-23": {
       "coverage": 1.0,
       "hours": 23.76,
-      "uncertain_share": 0.4403
+      "uncertain_share": 0.4111
     },
     "UA-26": {
-      "coverage": 0.9924,
+      "coverage": 0.9965,
       "hours": 24.0,
       "uncertain_share": 0.0
     },
     "UA-30": {
       "coverage": 1.0,
-      "hours": 10.56,
+      "hours": 9.384,
       "uncertain_share": 1.0
     },
     "UA-32": {
       "coverage": 1.0,
-      "hours": 14.736,
-      "uncertain_share": 1.0
+      "hours": 20.52,
+      "uncertain_share": 0.6438
     },
     "UA-51": {
       "coverage": 1.0,
       "hours": 24.0,
-      "uncertain_share": 0.3292
+      "uncertain_share": 0.0
     },
     "UA-53": {
       "coverage": 1.0,
-      "hours": 23.616,
-      "uncertain_share": 0.1458
+      "hours": 23.928,
+      "uncertain_share": 0.0625
     },
     "UA-61": {
       "coverage": 1.0,
       "hours": 24.0,
-      "uncertain_share": 0.0
+      "uncertain_share": 1.0
     },
     "UA-63": {
       "coverage": 1.0,
-      "hours": 21.72,
-      "uncertain_share": 0.6458
+      "hours": 21.672,
+      "uncertain_share": 0.6667
     },
     "UA-68": {
       "coverage": 1.0,
-      "hours": 23.016,
-      "uncertain_share": 0.2917
+      "hours": 24.0,
+      "uncertain_share": 1.0
     },
     "UA-71": {
       "coverage": 1.0,
-      "hours": 22.344,
-      "uncertain_share": 0.2083
+      "hours": 22.008,
+      "uncertain_share": 0.1667
     },
     "UA-74": {
       "coverage": 1.0,
-      "hours": 23.256,
-      "uncertain_share": 0.2083
+      "hours": 23.352,
+      "uncertain_share": 0.1667
     }
   },
   "source": "SvitloPulse",
-  "updated": "2026-12-27T19:52+02:00"
+  "updated": "2026-12-28T08:21+02:00"
 }
