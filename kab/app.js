@@ -18,11 +18,7 @@ const dec=n=>n===null?'—':DEC.format(n);
 const mkey=s=>s.slice(0,7);
 const state={group:'month',metric:'sum',type:'bar',range:'all',labels:true,from:'',to:''};
 let rows=new Map(), bounds={}, groups=[], totals={}, layout=null, selected=null;
-const COLORS={text:'#263849',muted:'#657482',grid:'#e2e7ec',axis:'#a9b4be',accent:'#c65535',dark:'#9c3d26',partial:'#e5a28d',stripe:'#bf755e',missing:'#a5b0b9',white:'#fff'};
-const qualityInfo=[
-  ['full','Полные сутки','#398075'],['evening','Вечерние сводки','#da9a64'],['lower','Нижние оценки','#c65535'],['ceasefire','Перемирия, нет числа','#a3adb8'],['missing','Другие пропуски','#cbd3d9']
-];
-
+const COLORS={text:'#263849',muted:'#657482',grid:'#e2e7ec',axis:'#a9b4be',accent:'#c65535',dark:'#9c3d26'};
 function parseCsv(text){
   const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
   if(lines.shift()!=='date,kab,report_date,report_time,source_url,status')throw new Error('Неизвестный формат CSV');
@@ -55,7 +51,7 @@ function classify(r){
   return 'lower';
 }
 function emptyCounts(){return {sum:0,covered:0,days:0,full:0,evening:0,lower:0,ceasefire:0,missing:0}}
-function add(t,r){t.days++;t[classify(r)]++;if(r.kab!==null){t.sum+=r.kab;t.covered++}}
+function add(t,r){t.days++;t[classify(r)]++;t.sum+=r.kab??0;if(r.kab!==null)t.covered++}
 function unknown(d){return{date:d,kab:null,reportDate:'',reportTime:'',source:'',status:'missing_report'}}
 function aggregate(map,from,to,group){
   const list=[];let current=null;const total=emptyCounts();let peak=null;
@@ -64,9 +60,9 @@ function aggregate(map,from,to,group){
     if(!current||current.start!==start){current={...emptyCounts(),start,end,from:day,to:day,source:'',status:''};list.push(current)}
     const r=map.get(day)||unknown(day);current.to=day;add(current,r);add(total,r);
     if(group==='day'){current.source=r.source;current.status=r.status}
-    if(r.kab!==null&&(!peak||r.kab>peak.kab))peak=r;
+    const value=r.kab??0;if(!peak||value>peak.kab)peak={...r,kab:value};
   }
-  for(const g of list){g.sumValue=g.covered?g.sum:null;g.avg=g.covered?g.sum/g.covered:null;g.partial=g.days!==dayCount(g.start,g.end)||g.days!==g.full}
+  for(const g of list){g.sumValue=g.sum;g.avg=g.sum/g.days}
   total.peak=peak;return{list,total};
 }
 function titleFor(group=state.group,metric=state.metric){return(metric==='avg'?'Среднее число КАБов в день':'Количество КАБов')+' по '+MODE_NAMES[group]}
@@ -85,16 +81,6 @@ function tickLabel(g){
   if(state.group==='quarter')return ['I','II','III','IV'][Math.floor(m/3)]+' кв. '+y;
   if(state.group==='half')return (Math.floor(m/6)+1)+' п. '+y;
   return g.start.slice(0,4);
-}
-function qualityText(g){
-  if(!g.covered)return g.ceasefire?'Перемирие / нет числа':'Нет данных';
-  if(!g.partial)return'Полные данные';
-  const parts=[];
-  if(g.evening)parts.push('Вечер: '+g.evening);
-  if(g.lower)parts.push('Нижняя оценка: '+g.lower);
-  if(g.missing+g.ceasefire)parts.push('Пропуск: '+(g.missing+g.ceasefire));
-  if(g.days!==dayCount(g.start,g.end))parts.push('Часть периода');
-  return parts.join(' · ')||'Неполные данные';
 }
 function sourceLink(s){
   const links=s.split(';').map(x=>x.trim()).filter(x=>/^https:\/\/t\.me\/GeneralStaffZSU\/\d+$/i.test(x));
@@ -118,22 +104,13 @@ function render(){
   $('#from').value=state.from;$('#to').value=state.to;
   press('#range-buttons','range',state.range);press('#group-buttons','group',state.group);press('#metric-buttons','metric',state.metric);press('#type-buttons','type',state.type);
   $('#labels').checked=state.labels;
-  const incomplete=totals.days-totals.full;
-  setText('#total',totals.covered?int(totals.sum):'—');
-  setText('#total-note',!totals.covered?'Нет числовых данных':incomplete?'КАБов · неполный учёт':'КАБов · по сводкам');
-  setText('#avg',totals.covered?dec(totals.sum/totals.covered):'—');
+  setText('#total',int(totals.sum));
+  setText('#total-note','КАБов');
+  setText('#avg',totals.days?dec(totals.sum/totals.days):'—');
   setText('#peak',totals.peak?int(totals.peak.kab):'—');
-  setText('#peak-note',totals.peak?fmt(totals.peak.date)+(totals.peak.status!=='ok'?' · оценка':' · за один день'):'Нет данных');
-  const coverage=totals.days?totals.covered/totals.days*100:0;
-  setText('#coverage',dec(coverage)+'%');setText('#coverage-note',totals.covered+' из '+totals.days+' дней');$('#coverage-bar').style.width=coverage+'%';
-  setText('#chart-title',titleFor());setText('#chart-subtitle',span(state.from,state.to)+' · '+(state.metric==='sum'?'сумма доступных чисел':'среднее по дням с числом'));
-  setText('#chart-note',incomplete?'Неполные периоды отмечены. Пропуски не заменяются нулями.':'Все выбранные дни имеют полное суточное число.');
-  setText('#quality-total',totals.days+' дн.');
-  const quality=$('#quality-bar'),legend=$('#quality-legend');quality.replaceChildren();legend.replaceChildren();
-  for(const [k,label,color] of qualityInfo){
-    const part=document.createElement('div');part.style.background=color;part.style.width=(totals.days?totals[k]/totals.days*100:0)+'%';quality.append(part);
-    const el=document.createElement('span'),dot=document.createElement('i'),b=document.createElement('b');dot.style.background=color;b.textContent=int(totals[k]);el.append(dot,document.createTextNode(label+' '),b);legend.append(el);
-  }
+  setText('#peak-note',totals.peak?fmt(totals.peak.date)+' · за один день':'—');
+  setText('#period-days',int(totals.days));
+  setText('#chart-title',titleFor());setText('#chart-subtitle',span(state.from,state.to)+' · '+(state.metric==='sum'?'сумма':'среднее за календарный день'));
   updateTable();selected=null;$('#tooltip').hidden=true;drawScreen();
 }
 function updateTable(){
@@ -141,8 +118,8 @@ function updateTable(){
   setText('#table-meta',groups.length+' '+(daily?'дн.':'периодов')+' · от новых к старым');
   const frag=document.createDocumentFragment();
   for(const g of [...groups].reverse()){
-    const tr=document.createElement('tr'),vals=[fullLabel(g)+(g.partial&&g.covered?' *':''),int(g.sumValue),dec(g.avg),g.covered+' / '+g.days,qualityText(g)];
-    vals.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===0)td.className='row-date';if(i>=1&&i<=3)td.className='num';if(i===4)td.className='status-chip '+(!g.covered?'missing':g.partial?'partial':'');tr.append(td)});
+    const tr=document.createElement('tr'),vals=[fullLabel(g),int(g.sumValue),dec(g.avg),int(g.days)];
+    vals.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===0)td.className='row-date';if(i>=1&&i<=3)td.className='num';tr.append(td)});
     if(daily){const td=document.createElement('td');td.className='table-source';td.append(sourceLink(g.source));tr.append(td)}
     frag.append(tr);
   }
@@ -166,25 +143,20 @@ function drawGraph(ctx,x,y,w,h,{fontSize=12,active=null,exporting=false}={}){
   if(active!==null&&active>=0&&active<groups.length){ctx.fillStyle='#c655350b';ctx.fillRect(px(active)-dx/2,top,dx,ch)}
   if(state.type==='bar'){
     for(let i=0;i<groups.length;i++){
-      const v=vals[i],g=groups[i],gx=px(i);
-      if(v===null){if(dx>=8){ctx.strokeStyle=COLORS.missing;ctx.lineWidth=1;ctx.setLineDash([2,2]);ctx.beginPath();ctx.moveTo(gx-Math.min(4,bw/2),bottom-3);ctx.lineTo(gx+Math.min(4,bw/2),bottom-3);ctx.stroke();ctx.setLineDash([])}continue;}
-      const gh=Math.max(v===0?2:1,bottom-py(v)),gy=bottom-gh;
-      pathRound(ctx,gx-bw/2,gy,bw,gh,Math.min(4,bw/3));ctx.fillStyle=i===active?COLORS.dark:g.partial?COLORS.partial:COLORS.accent;ctx.fill();
-      if(g.partial&&bw>=4&&gh>5){ctx.save();ctx.clip();ctx.strokeStyle=COLORS.stripe+'90';ctx.lineWidth=1;for(let q=gx-bw/2-gh;q<gx+bw/2;q+=8){ctx.beginPath();ctx.moveTo(q,bottom);ctx.lineTo(q+gh,gy);ctx.stroke()}ctx.restore()}
+      const v=vals[i],gx=px(i),gh=Math.max(1,bottom-py(v)),gy=bottom-gh;
+      pathRound(ctx,gx-bw/2,gy,bw,gh,Math.min(4,bw/3));ctx.fillStyle=i===active?COLORS.dark:COLORS.accent;ctx.fill();
     }
   }else{
-    for(let i=1;i<groups.length;i++){if(vals[i-1]===null||vals[i]===null)continue;ctx.strokeStyle=groups[i-1].partial||groups[i].partial?COLORS.stripe:COLORS.accent;ctx.lineWidth=exporting?3:2;ctx.setLineDash(groups[i-1].partial||groups[i].partial?[4,3]:[]);ctx.beginPath();ctx.moveTo(px(i-1),py(vals[i-1]));ctx.lineTo(px(i),py(vals[i]));ctx.stroke()}
-    ctx.setLineDash([]);
-    for(let i=0;i<groups.length;i++){if(vals[i]===null){if(dx>=8){ctx.strokeStyle=COLORS.missing;ctx.beginPath();ctx.moveTo(px(i)-3,bottom-3);ctx.lineTo(px(i)+3,bottom-3);ctx.stroke()}continue}if(dx<8&&i!==active)continue;ctx.beginPath();ctx.arc(px(i),py(vals[i]),i===active?5:Math.min(3.5,dx*.23),0,2*Math.PI);ctx.fillStyle=groups[i].partial?COLORS.white:COLORS.accent;ctx.fill();ctx.strokeStyle=COLORS.accent;ctx.lineWidth=1.6;ctx.stroke()}
+    for(let i=1;i<groups.length;i++){ctx.strokeStyle=COLORS.accent;ctx.lineWidth=exporting?3:2;ctx.beginPath();ctx.moveTo(px(i-1),py(vals[i-1]));ctx.lineTo(px(i),py(vals[i]));ctx.stroke()}
+    for(let i=0;i<groups.length;i++){if(dx<8&&i!==active)continue;ctx.beginPath();ctx.arc(px(i),py(vals[i]),i===active?5:Math.min(3.5,dx*.23),0,2*Math.PI);ctx.fillStyle=COLORS.accent;ctx.fill()}
   }
   ctx.textAlign='center';ctx.textBaseline='bottom';
   const compactMonths=state.group==='month'&&dx<72;
   const labelEvery=Math.max(1,Math.ceil((compactMonths?29:57)/dx));
   const showValues=state.labels&&dx>=31&&groups.length<=Math.max(44,Math.floor(w/31));
-  if(showValues){ctx.font='bold '+Math.min(fontSize,Math.max(9,dx/3.4))+'px Arial, sans-serif';for(let i=0;i<groups.length;i++){if(vals[i]===null)continue;const value=(state.metric==='sum'?int(vals[i]):dec(vals[i]))+(groups[i].partial?'*':'');ctx.fillStyle=groups[i].partial?COLORS.stripe:COLORS.text;ctx.fillText(value,px(i),py(vals[i])-6)}}
+  if(showValues){ctx.font='bold '+Math.min(fontSize,Math.max(9,dx/3.4))+'px Arial, sans-serif';for(let i=0;i<groups.length;i++){if(vals[i]===null)continue;const value=state.metric==='sum'?int(vals[i]):dec(vals[i]);ctx.fillStyle=COLORS.text;ctx.fillText(value,px(i),py(vals[i])-6)}}
   ctx.textBaseline='top';ctx.fillStyle=COLORS.muted;ctx.font=fontSize+'px Arial, sans-serif';
   for(let i=0;i<groups.length;i++){if(i%labelEvery!==0&&!(i===groups.length-1&&i%labelEvery>=labelEvery*.7))continue;const t=tickLabel(groups[i]);if(compactMonths){ctx.fillText(t.split(' ')[0],px(i),bottom+9);ctx.fillText(t.split(' ')[1],px(i),bottom+23)}else ctx.fillText(t,px(i),bottom+10)}
-  if(!groups.some(g=>g.covered)){ctx.fillStyle=COLORS.muted;ctx.font='bold 15px Arial,sans-serif';ctx.textBaseline='middle';ctx.fillText('Нет числовых данных за выбранный период',left+cw/2,top+ch/2)}
   ctx.restore();
   return {left,right,top,bottom,dx,px,py};
 }
@@ -202,7 +174,7 @@ function moveTooltip(e){
   const i=Math.max(0,Math.min(groups.length-1,Math.floor((x-layout.left)/layout.dx))),g=groups[i];
   if(selected!==i){selected=i;drawScreen()}
   const tip=$('#tooltip');tip.replaceChildren();
-  const d=document.createElement('div');d.className='tip-date';d.textContent=fullLabel(g);const a=document.createElement('strong');a.textContent=(state.metric==='sum'?int(g.sumValue):dec(g.avg))+' '+(g.covered?'КАБ':'');const b=document.createElement('div');b.textContent='Сумма: '+int(g.sumValue)+' · среднее: '+dec(g.avg);const c=document.createElement('div');c.className='tip-muted';c.textContent=g.covered+' из '+g.days+' дн. · '+qualityText(g);tip.append(d,a,b,c);tip.hidden=false;
+  const d=document.createElement('div');d.className='tip-date';d.textContent=fullLabel(g);const a=document.createElement('strong');a.textContent=(state.metric==='sum'?int(g.sumValue):dec(g.avg))+' КАБ';const b=document.createElement('div');b.textContent='Сумма: '+int(g.sumValue)+' · среднее: '+dec(g.avg);const c=document.createElement('div');c.className='tip-muted';c.textContent=g.days+' дн.';tip.append(d,a,b,c);tip.hidden=false;
   const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=Math.max(2,Math.min(rect.width-tw-2,x+14))+'px';tip.style.top=Math.max(2,Math.min(rect.height-th-2,y-th-12))+'px';
 }
 function hideTooltip(){if(selected!==null){selected=null;drawScreen()}$('#tooltip').hidden=true}
@@ -216,14 +188,13 @@ function exportPNG(){
     ctx.fillStyle=COLORS.muted;ctx.font='bold 18px Arial,sans-serif';ctx.fillText('РОССИЙСКАЯ АВИАЦИЯ · СТАТИСТИКА ПРИМЕНЕНИЯ',68,42);
     ctx.fillStyle=COLORS.text;ctx.font='bold 44px Arial,sans-serif';ctx.fillText(titleFor(),68,76);
     ctx.fillStyle=COLORS.muted;ctx.font='21px Arial,sans-serif';ctx.fillText(span(state.from,state.to),69,134);
-    const metrics=[['Учтено КАБов',totals.covered?int(totals.sum):'—'],['Среднее в день',totals.covered?dec(totals.sum/totals.covered):'—'],['Покрытие',totals.covered+' / '+totals.days+' дней']];
+    const metrics=[['Учтено КАБов',int(totals.sum)],['Среднее в день',totals.days?dec(totals.sum/totals.days):'—'],['Дней в периоде',int(totals.days)]];
     metrics.forEach(([label,value],i)=>{const x=68+i*490;ctx.fillStyle=COLORS.muted;ctx.font='18px Arial,sans-serif';ctx.fillText(label,x,187);ctx.fillStyle=i===0?COLORS.dark:COLORS.text;ctx.font='bold 32px Arial,sans-serif';ctx.fillText(value,x,213)});
     ctx.strokeStyle='#e2e7ec';ctx.beginPath();ctx.moveTo(68,265);ctx.lineTo(w-68,265);ctx.stroke();
-    ctx.font='17px Arial,sans-serif';let lx=68;for(const [label,color] of [['Полные данные',COLORS.accent],['Неполный период / оценка',COLORS.partial],['Нет данных',COLORS.missing]]){ctx.fillStyle=color;ctx.fillRect(lx,287,18,11);ctx.fillStyle=COLORS.muted;ctx.fillText(label,lx+25,283);lx+=ctx.measureText(label).width+65}
-    drawGraph(ctx,58,320,w-116,510,{fontSize:16,exporting:true});
+    drawGraph(ctx,58,287,w-116,543,{fontSize:16,exporting:true});
     ctx.strokeStyle='#e2e7ec';ctx.beginPath();ctx.moveTo(68,843);ctx.lineTo(w-68,843);ctx.stroke();
     ctx.fillStyle=COLORS.muted;ctx.font='17px Arial,sans-serif';
-    wrapText(ctx,'Источник: Генштаб ВСУ (Telegram @GeneralStaffZSU). Заявленные данные. * — неполный период, вечерняя сводка или нижняя оценка. Пропуски не считаются нулями. Среднее — по дням с числом.',68,863,w-136,23);
+    wrapText(ctx,'Источник: Генштаб ВСУ (Telegram @GeneralStaffZSU). Пропуски приняты за 0.',68,863,w-136,23);
     canvas.toBlob(blob=>{button.disabled=false;if(blob)downloadBlob(blob,'kab-'+state.group+'-'+state.metric+'-'+state.from+'_'+state.to+'.png');else alert('Не удалось создать изображение')},'image/png');
   }catch(e){button.disabled=false;alert('Не удалось создать изображение: '+e.message)}
 }
@@ -232,10 +203,10 @@ function exportCSV(daily){
   let header,body;
   if(daily){
     header=['date','kab','report_date','report_time','source_url','status'];body=[];
-    for(let d=state.from;d<=state.to;d=shift(d,1)){const r=rows.get(d)||unknown(d);body.push([d,r.kab,r.reportDate,r.reportTime,r.source,r.status])}
+    for(let d=state.from;d<=state.to;d=shift(d,1)){const r=rows.get(d)||unknown(d);body.push([d,r.kab??0,r.reportDate,r.reportTime,r.source,r.status])}
   }else{
-    header=['period_start','period_end','selected_from','selected_to','kab','average_per_covered_day','covered_days','selected_days','full_days','evening_days','lower_bound_days','ceasefire_missing_days','other_missing_days','partial'];
-    body=groups.map(g=>[g.start,g.end,g.from,g.to,g.sumValue,g.avg===null?'':g.avg.toFixed(2),g.covered,g.days,g.full,g.evening,g.lower,g.ceasefire,g.missing,g.partial?'yes':'no']);
+    header=['period_start','period_end','selected_from','selected_to','kab','average_per_calendar_day','covered_days','selected_days','full_days','evening_days','lower_bound_days','ceasefire_missing_days' ,'other_missing_days'];
+    body=groups.map(g=>[g.start,g.end,g.from,g.to,g.sumValue,g.avg===null?'':g.avg.toFixed(2),g.covered,g.days,g.full,g.evening,g.lower,g.ceasefire,g.missing]);
   }
   const csv='\uFEFF'+[header,...body].map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
   downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'kab-'+(daily?'daily':state.group)+'-'+state.from+'_'+state.to+'.csv');
