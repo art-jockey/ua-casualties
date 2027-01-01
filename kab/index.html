@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Динамика применения российских управляемых авиабомб по ежедневным сводкам Генштаба ВСУ.">
+<title>Применение КАБов — статистика</title>
+<link rel="stylesheet" href="style.css?v=1">
+<script defer src="app.js?v=1"></script>
+</head>
+<body>
+<main class="shell">
+  <nav class="nav" aria-label="Навигация">
+    <a class="back" href="../">← Статистика потерь</a>
+    <a class="source-link" href="https://t.me/GeneralStaffZSU" target="_blank" rel="noopener">Источник данных ↗</a>
+  </nav>
+  <header class="hero">
+    <div>
+      <div class="hero-meta"><span class="source-dot"></span> Генеральный штаб ВСУ <span class="meta-divider">·</span> <span id="dataset-period">Загрузка…</span></div>
+      <h1>Применение <span>КАБов</span></h1>
+      <p class="lede">Динамика применения российских управляемых авиабомб по ежедневным сводкам Генштаба ВСУ.</p>
+    </div>
+    <div class="hero-unit"><span>Единица учёта</span><strong>Авиабомбы</strong><small>Не количество авиаударов</small></div>
+  </header>
+
+  <p class="load-state" id="status" role="status">Загрузка данных…</p>
+  <div id="dashboard" hidden>
+    <section class="panel filters" aria-label="Настройки статистики">
+      <div class="filter-row">
+        <div class="filter-group"><span class="filter-label">Период</span>
+          <div class="segments" aria-label="Диапазон дат" id="range-buttons">
+            <button data-range="all" aria-pressed="true">Весь период</button><button data-range="365" aria-pressed="false">1 год</button><button data-range="90" aria-pressed="false">90 дней</button><button data-range="30" aria-pressed="false">30 дней</button>
+          </div>
+        </div>
+        <div class="date-group">
+          <label><span>С</span><input type="date" id="from" aria-label="Дата начала"></label>
+          <label><span>По</span><input type="date" id="to" aria-label="Дата окончания"></label>
+        </div>
+      </div>
+      <div class="filter-row second-row">
+        <div class="filter-group"><span class="filter-label">Группировка</span>
+          <div class="segments" id="group-buttons" aria-label="Группировка">
+            <button data-group="day" aria-pressed="false">День</button><button data-group="week" aria-pressed="false">Неделя</button><button data-group="month" aria-pressed="true">Месяц</button><button data-group="quarter" aria-pressed="false">Квартал</button><button data-group="half" aria-pressed="false">Полугодие</button><button data-group="year" aria-pressed="false">Год</button>
+          </div>
+        </div>
+        <div class="filter-group"><span class="filter-label">Показатель</span>
+          <div class="segments" id="metric-buttons" aria-label="Показатель">
+            <button data-metric="sum" aria-pressed="true">Количество</button><button data-metric="avg" aria-pressed="false">В среднем за день</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Итоги выбранного периода">
+      <article class="kpi"><span>Всего учтено</span><strong id="total" class="accent">—</strong><small id="total-note">КАБов</small></article>
+      <article class="kpi"><span>В среднем в день</span><strong id="avg">—</strong><small>по дням с числом</small></article>
+      <article class="kpi"><span>Максимум за период</span><strong id="peak">—</strong><small id="peak-note">—</small></article>
+      <article class="kpi"><span>Покрытие данными</span><strong id="coverage">—</strong><small id="coverage-note">—</small><div class="coverage-track"><div id="coverage-bar"></div></div></article>
+    </section>
+    <section class="panel chart-panel" aria-labelledby="chart-title">
+      <div class="chart-head">
+        <div><h2 id="chart-title">Количество КАБов по месяцам</h2><p id="chart-subtitle" class="subtle"></p></div>
+        <div class="chart-actions">
+          <div class="segments mini" id="type-buttons" aria-label="Вид графика">
+            <button data-type="bar" aria-pressed="true" title="Столбцы">Столбцы</button><button data-type="line" aria-pressed="false" title="Линия">Линия</button>
+          </div>
+          <label class="check-label"><input type="checkbox" id="labels" checked> Подписи</label>
+          <button class="download primary" id="png-button" type="button" title="Скачать график с заголовком и источником в высоком разрешении">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> PNG
+          </button>
+        </div>
+      </div>
+      <div class="legend"><span><i class="swatch complete"></i> Полные данные</span><span><i class="swatch partial"></i> Неполный период / оценка</span><span><i class="swatch missing"></i> Нет данных</span></div>
+      <div class="chart-wrap" id="chart-wrap">
+        <canvas id="chart" role="img" aria-label="График применения КАБов. Числовые данные приведены в таблице ниже."></canvas>
+        <div id="tooltip" class="tooltip" hidden></div>
+      </div>
+      <div class="chart-footer"><span id="chart-note"></span><span class="chart-credit">Источник: Генштаб ВСУ, Telegram</span></div>
+    </section>
+
+    <section class="panel quality-panel" aria-label="Полнота данных">
+      <div class="quality-heading"><div><h2>Полнота данных</h2><p class="subtle">Дни в выбранном диапазоне по типу источника</p></div><span class="quality-total" id="quality-total">—</span></div>
+      <div class="quality-bar" id="quality-bar" aria-hidden="true"></div>
+      <div class="quality-legend" id="quality-legend"></div>
+    </section>
+
+    <section class="panel table-panel" aria-labelledby="table-title">
+      <div class="table-head"><div><h2 id="table-title">Таблица данных</h2><p class="subtle" id="table-meta"></p></div><div class="table-actions"><button class="download secondary" id="csv-button">CSV по периодам</button><button class="download secondary" id="daily-button">CSV по дням</button></div></div>
+      <div class="table-scroll" tabindex="0" aria-label="Таблица числовых данных"><table><thead><tr><th scope="col">Период</th><th scope="col" class="num">КАБы</th><th scope="col" class="num">Среднее</th><th scope="col" class="num">Дни с числом</th><th scope="col">Качество</th><th scope="col" id="source-head" hidden>Источник</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+    <footer class="methodology">
+      <h2>Методика</h2>
+      <p>Источник — <a href="https://t.me/GeneralStaffZSU" target="_blank" rel="noopener">Telegram-канал Генерального штаба ВСУ</a>. Это заявленные данные, не независимо подтверждённый учёт. Утренняя сводка относится к предыдущим суткам; если общего числа нет, используется вечерняя сводка того же дня. Нижняя оценка сохраняет указанный порог («понад сто» = 100). Пропуски, в том числе в дни объявленных перемирий, не считаются нулевыми. Сумма включает все доступные числа, а среднее рассчитывается по дням с числом; оценки и неполные сутки отмечены отдельно. Недели начинаются в понедельник.</p>
+      <p class="foot-last"><a href="data.csv" download>Исходный CSV</a><span> · </span><a href="../">Вернуться к статистике потерь</a></p>
+    </footer>
+  </div>
+</main>
+</body>
+</html>
