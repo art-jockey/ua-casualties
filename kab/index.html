@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Динамика применения российских управляемых авиабомб по ежедневным сводкам Генштаба ВСУ.">
 <title>Применение КАБов — статистика</title>
-<link rel="stylesheet" href="style.css?v=1">
-<script defer src="app.js?v=1"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script defer src="app.js?v=2"></script>
 </head>
 <body>
 <main class="shell">
@@ -53,9 +53,9 @@
 
     <section class="kpis" aria-label="Итоги выбранного периода">
       <article class="kpi"><span>Всего учтено</span><strong id="total" class="accent">—</strong><small id="total-note">КАБов</small></article>
-      <article class="kpi"><span>В среднем в день</span><strong id="avg">—</strong><small>по дням с числом</small></article>
+      <article class="kpi"><span>В среднем в день</span><strong id="avg">—</strong><small>по календарным дням</small></article>
       <article class="kpi"><span>Максимум за период</span><strong id="peak">—</strong><small id="peak-note">—</small></article>
-      <article class="kpi"><span>Покрытие данными</span><strong id="coverage">—</strong><small id="coverage-note">—</small><div class="coverage-track"><div id="coverage-bar"></div></div></article>
+      <article class="kpi"><span>Дней в периоде</span><strong id="period-days">—</strong><small>календарных дней</small></article>
     </section>
     <section class="panel chart-panel" aria-labelledby="chart-title">
       <div class="chart-head">
@@ -70,27 +70,20 @@
           </button>
         </div>
       </div>
-      <div class="legend"><span><i class="swatch complete"></i> Полные данные</span><span><i class="swatch partial"></i> Неполный период / оценка</span><span><i class="swatch missing"></i> Нет данных</span></div>
       <div class="chart-wrap" id="chart-wrap">
         <canvas id="chart" role="img" aria-label="График применения КАБов. Числовые данные приведены в таблице ниже."></canvas>
         <div id="tooltip" class="tooltip" hidden></div>
       </div>
-      <div class="chart-footer"><span id="chart-note"></span><span class="chart-credit">Источник: Генштаб ВСУ, Telegram</span></div>
-    </section>
-
-    <section class="panel quality-panel" aria-label="Полнота данных">
-      <div class="quality-heading"><div><h2>Полнота данных</h2><p class="subtle">Дни в выбранном диапазоне по типу источника</p></div><span class="quality-total" id="quality-total">—</span></div>
-      <div class="quality-bar" id="quality-bar" aria-hidden="true"></div>
-      <div class="quality-legend" id="quality-legend"></div>
+      <div class="chart-footer"><span class="chart-credit">Источник: Генштаб ВСУ, Telegram</span></div>
     </section>
 
     <section class="panel table-panel" aria-labelledby="table-title">
       <div class="table-head"><div><h2 id="table-title">Таблица данных</h2><p class="subtle" id="table-meta"></p></div><div class="table-actions"><button class="download secondary" id="csv-button">CSV по периодам</button><button class="download secondary" id="daily-button">CSV по дням</button></div></div>
-      <div class="table-scroll" tabindex="0" aria-label="Таблица числовых данных"><table><thead><tr><th scope="col">Период</th><th scope="col" class="num">КАБы</th><th scope="col" class="num">Среднее</th><th scope="col" class="num">Дни с числом</th><th scope="col">Качество</th><th scope="col" id="source-head" hidden>Источник</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="table-scroll" tabindex="0" aria-label="Таблица числовых данных"><table><thead><tr><th scope="col">Период</th><th scope="col" class="num">КАБы</th><th scope="col" class="num">Среднее</th><th scope="col" class="num">Дни</th><th scope="col" id="source-head" hidden>Источник</th></tr></thead><tbody id="rows"></tbody></table></div>
     </section>
     <footer class="methodology">
       <h2>Методика</h2>
-      <p>Источник — <a href="https://t.me/GeneralStaffZSU" target="_blank" rel="noopener">Telegram-канал Генерального штаба ВСУ</a>. Это заявленные данные, не независимо подтверждённый учёт. Утренняя сводка относится к предыдущим суткам; если общего числа нет, используется вечерняя сводка того же дня. Нижняя оценка сохраняет указанный порог («понад сто» = 100). Пропуски, в том числе в дни объявленных перемирий, не считаются нулевыми. Сумма включает все доступные числа, а среднее рассчитывается по дням с числом; оценки и неполные сутки отмечены отдельно. Недели начинаются в понедельник.</p>
+      <p>Источник — <a href="https://t.me/GeneralStaffZSU" target="_blank" rel="noopener">Telegram-канал Генерального штаба ВСУ</a>. Это заявленные данные, не независимо подтверждённый учёт. Утренняя сводка относится к предыдущим суткам; если общего числа нет, используется вечерняя сводка того же дня. Нижняя оценка сохраняет указанный порог («понад сто» = 100). Для построения графика и расчёта среднего пропуски принимаются за 0; это условная подстановка, а не подтверждение отсутствия применений. Среднее рассчитывается по календарным дням выбранного периода. Исходный CSV сохраняет исходные пропуски и статусы. Недели начинаются в понедельник.</p>
       <p class="foot-last"><a href="data.csv" download>Исходный CSV</a><span> · </span><a href="../">Вернуться к статистике потерь</a></p>
     </footer>
   </div>
